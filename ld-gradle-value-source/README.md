@@ -8,7 +8,7 @@ Add the dependency to your build:
 
 ```kotlin
 dependencies {
-  implementation("xyz.block.launchdarkly:ld-gradle-value-source:<version>")
+  implementation("xyz.block.ld:gradle-value-source:<version>")
 }
 ```
 

@@ -36,6 +36,7 @@ kotlin {
 // Maven publishing configuration
 mavenPublishing {
   publishToMavenCentral(automaticRelease = true)
+  coordinates(artifactId = "client")
 
   val hasSigningKey = providers.gradleProperty("signingInMemoryKey").isPresent
   if (hasSigningKey) {

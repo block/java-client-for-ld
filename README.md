@@ -30,7 +30,7 @@ Add the SDK to your `build.gradle(.kts)` file:
 
 ```kotlin
 dependencies {
-  implementation("xyz.block.launchdarkly:ld-java-client:0.1.0")
+  implementation("xyz.block.ld:client:0.1.0")
 }
 ```
 
