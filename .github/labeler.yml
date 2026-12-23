@@ -1,0 +1,22 @@
+dependency-update:
+  - changed-files:
+      - any-glob-to-any-file: 'gradle/libs.versions.toml'
+
+code-change:
+  - changed-files:
+      - any-glob-to-any-file: '**/*.kt'
+
+build:
+  - changed-files:
+      - any-glob-to-any-file: '**/*.gradle'
+      - any-glob-to-any-file: '**/*.gradle.kts'
+      - any-glob-to-any-file: 'gradle.properties'
+      - any-glob-to-any-file: 'gradle/wrapper/**'
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file: '**/test/**'
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: '**/*.md'
