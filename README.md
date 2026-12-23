@@ -30,7 +30,7 @@ Add the SDK to your `build.gradle(.kts)` file:
 
 ```kotlin
 dependencies {
-  implementation("xyz.block.launchdarkly:ld-java-client:0.1.0")
+  implementation("xyz.block.launchdarkly:client:0.1.0")
 }
 ```
 
@@ -44,7 +44,7 @@ val context = LDContext.create("user-123")  // Simple creation
 // Or with details:
 val detailedContext = LDContext.builder("user-123")
   .name("Jane Doe")
-  .email("jane@example.com")
+  .set("email", "jane@example.com")
   .build()
 
 // Initialize the client with your SDK key
@@ -53,17 +53,14 @@ val client = LDClient.create(
   context = context
 )
 
-// Option 1: Chaining API (like official SDK) - throws if missing/wrong type
+// Option 1: Chaining API (like official SDK) - throws if missing
 val isEnabled = client.allFlagsState()
-  .getFlagValue("new-feature")
+  .getValue("new-feature")
   .booleanValue()
 
 // Option 2: Direct variation methods with defaults
 val welcomeMessage = client.stringVariation("welcome-message", defaultValue = "Hello!")
 val maxRetries = client.numberVariation("max-retries", defaultValue = 3.0)
-
-// Option 3: Strict methods that throw on missing flags
-val configValue = client.stringVariationOrThrow("required-config")
 
 // Close the client when done
 client.close()
@@ -73,14 +70,12 @@ client.close()
 
 ```kotlin
 val config = LDConfig.builder()
-  .connectionTimeout(10.seconds)
-  .readTimeout(30.seconds)
   .streamingEnabled(true) // Enable real-time streaming (default: true)
   .logLevel(LDLogLevel.DEBUG) // Set log level
   .logger { level, message, throwable ->
     // Custom logger implementation
     when (level) {
-      LDLogLevel.ERROR -> println("ERROR: $message", throwable)
+      LDLogLevel.ERROR -> println("ERROR: $message $throwable")
       LDLogLevel.WARN -> println("WARN: $message")
       LDLogLevel.INFO -> println("INFO: $message")
       LDLogLevel.DEBUG -> println("DEBUG: $message")
@@ -146,12 +141,13 @@ if (client.isFlagKnown("feature-x")) {
   val value = client.getFlag("feature-x")
 
   // Type-safe access
-  when {
-    value.isBoolean() -> println("Boolean: ${value.asBooleanOrNull()}")
-    value.isString() -> println("String: ${value.asStringOrNull()}")
-    value.isNumber() -> println("Number: ${value.asDoubleOrNull()}")
-    value.isObject() -> println("Object: ${value.asJsonObjectOrNull()}")
-    value.isArray() -> println("Array: ${value.asJsonArrayOrNull()}")
+  when (value.type) {
+    LDValueType.BOOLEAN -> println("Boolean: ${value.booleanValue()}")
+    LDValueType.STRING -> println("String: ${value.stringValue()}")
+    LDValueType.NUMBER -> println("Number: ${value.doubleValue()}")
+    LDValueType.OBJECT -> println("Object: ${value.toJsonString()}")
+    LDValueType.ARRAY -> println("Array: ${value.toJsonString()}")
+    else -> println("Null")
   }
 }
 
@@ -170,25 +166,23 @@ client.refresh()
 ```kotlin
 val context = LDContext.builder("user-456")
   .name("John Smith")
-  .email("john@company.com")
+  .set("email", "john@company.com")
   .kind(ContextKind.DEFAULT) // Or .kind("user") - Default is "user"
-  .custom("team", "engineering")
-  .custom("role", "developer")
-  .custom(mapOf(
-    "department" to "R&D",
-    "location" to "SF"
-  ))
+  .set("team", "engineering")
+  .set("role", "developer")
+  .set("department", "R&D")
+  .set("location", "SF")
   .build()
 
-// Predefined context kinds (enum constants)
+// Other context kinds
 val orgContext = LDContext.builder("org-123")
-  .kind(ContextKind.ORGANIZATION) // Enum constant
+  .kind("organization")
   .name("Acme Corp")
   .build()
 
 val deviceContext = LDContext.builder("device-456")
-  .kind(ContextKind.DEVICE) // Or .kind("device") - String overload also available
-  .custom("platform", "android")
+  .kind("device")
+  .set("platform", "android")
   .build()
 
 // Custom context kinds (use string)
@@ -205,18 +199,18 @@ LaunchDarkly supports evaluating flags based on multiple context kinds simultane
 // Create individual contexts
 val userContext = LDContext.builder("user-123")
   .name("Alice")
-  .email("alice@company.com")
+  .set("email", "alice@company.com")
   .build()
 
 val orgContext = LDContext.builder("org-456")
   .kind("organization")
   .name("Acme Corp")
-  .custom("tier", "enterprise")
+  .set("tier", "enterprise")
   .build()
 
 val deviceContext = LDContext.builder("device-789")
   .kind("device")
-  .custom("platform", "android")
+  .set("platform", "android")
   .build()
 
 // Combine into a multi-context
@@ -260,7 +254,7 @@ This SDK is perfect for:
 ```kotlin
 fun main() {
   val context = LDContext.builder(System.getProperty("user.name"))
-    .custom("hostname", InetAddress.getLocalHost().hostName)
+    .set("hostname", InetAddress.getLocalHost().hostName)
     .build()
 
   val client = LDClient.create(
@@ -282,7 +276,7 @@ fun main() {
 class MyPlugin : Plugin<Project> {
   override fun apply(project: Project) {
     val context = LDContext.builder(project.name)
-      .custom("gradle-version", project.gradle.gradleVersion)
+      .set("gradle-version", project.gradle.gradleVersion)
       .build()
 
     val client = LDClient.create(
@@ -348,7 +342,7 @@ class FeatureFlagService(sdkKey: String) {
 
   init {
     val context = LDContext.builder("daemon-service")
-      .custom("version", BuildConfig.VERSION)
+      .set("version", BuildConfig.VERSION)
       .build()
 
     client = LDClient.create(sdkKey, context)
@@ -372,7 +366,7 @@ class FeatureFlagService(sdkKey: String) {
     // React to flag changes immediately
     when {
       key.startsWith("job-") && key.endsWith("-enabled") -> {
-        if (value.asBooleanOrNull() == true) {
+        if (value.booleanValue()) {
           // Start the job
         } else {
           // Stop the job
@@ -414,7 +408,7 @@ Integration tests are automatically skipped if the keys are not provided, so you
 ## Support
 
 For issues and questions:
-- GitHub Issues: https://github.com/block/ld-java-client/issues
+- GitHub Issues: https://github.com/block/java-client-for-ld/issues
 - LaunchDarkly Documentation: https://docs.launchdarkly.com/
 
 ## Project Resources
